@@ -1,97 +1,23 @@
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-const MOCK_RESULTS = [
-  { id: 1, title: "Inception", year: 2010, rating: 8.8, genre: "Sci-Fi / Thriller",
-    overview: "A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.",
-    backdrop: "https://image.tmdb.org/t/p/w1280/s3TBrRGB1iav7gFOCNx3H31MoES.jpg",
-    poster: "https://image.tmdb.org/t/p/w500/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg",
-    tagline: "Your mind is the scene of the crime.",
-    genres: ["Action", "Sci-Fi", "Thriller"],
-    cast: [
-      { name: "Leonardo DiCaprio", char: "Cobb", avatar: null },
-      { name: "Joseph Gordon-Levitt", char: "Arthur", avatar: null },
-      { name: "Elliot Page", char: "Ariadne", avatar: null },
-      { name: "Tom Hardy", char: "Eames", avatar: null },
-    ],
-    trailerFailed: false
-  },
-  { id: 2, title: "Incendies", year: 2010, rating: 8.2, genre: "Drama / Mystery",
-    overview: "Twins journey to the Middle East to discover their family history, discovering a horrifying secret about their mother's past.",
-    backdrop: null, poster: null, tagline: "Some secrets are better left buried.",
-    genres: ["Drama", "Mystery", "War"],
-    cast: [
-      { name: "Lubna Azabal", char: "Nawal", avatar: null },
-      { name: "Mélissa Désormeaux-Poulin", char: "Jeanne", avatar: null },
-    ],
-    trailerFailed: false
-  },
-  { id: 3, title: "In Bruges", year: 2008, rating: 7.9, genre: "Crime / Comedy",
-    overview: "Guilt-stricken after a job gone wrong, hitman Ray and his partner await orders from their ruthless boss in Bruges, Belgium.",
-    backdrop: null, poster: null, tagline: "Shoot first. Sightsee later.",
-    genres: ["Comedy", "Crime", "Drama"],
-    cast: [
-      { name: "Colin Farrell", char: "Ray", avatar: null },
-      { name: "Brendan Gleeson", char: "Ken", avatar: null },
-    ],
-    trailerFailed: true
-  },
-  { id: 4, title: "Interstellar", year: 2014, rating: 8.6, genre: "Sci-Fi / Adventure",
-    overview: "A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival.",
-    backdrop: "https://image.tmdb.org/t/p/w1280/rAiYTfKGqDCRIIqo664sY9XZIvQ.jpg",
-    poster: "https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg",
-    tagline: "Mankind was born on Earth. It was never meant to die here.",
-    genres: ["Adventure", "Drama", "Sci-Fi"],
-    cast: [
-      { name: "Matthew McConaughey", char: "Cooper", avatar: null },
-      { name: "Anne Hathaway", char: "Brand", avatar: null },
-      { name: "Jessica Chastain", char: "Murph", avatar: null },
-    ],
-    trailerFailed: false
-  },
-  { id: 5, title: "Into the Wild", year: 2007, rating: 8.1, genre: "Adventure / Drama",
-    overview: "After graduating from college, Christopher McCandless abandoned his possessions, gave savings to charity, and hitchhiked to Alaska.",
-    backdrop: null, poster: null, tagline: "Into the wild.",
-    genres: ["Adventure", "Biography", "Drama"],
-    cast: [{ name: "Emile Hirsch", char: "McCandless", avatar: null }],
-    trailerFailed: false
-  },
-  { id: 6, title: "Inside Out", year: 2015, rating: 8.1, genre: "Animation / Family",
-    overview: "After young Riley is uprooted from her Midwest life and moved to San Francisco, her emotions conflict on how best to navigate a new city.",
-    backdrop: null, poster: null, tagline: "Meet the little voices inside your head.",
-    genres: ["Animation", "Comedy", "Family"],
-    cast: [
-      { name: "Amy Poehler", char: "Joy", avatar: null },
-      { name: "Mindy Kaling", char: "Disgust", avatar: null },
-    ],
-    trailerFailed: false
-  },
-  { id: 7, title: "Inglourious Basterds", year: 2009, rating: 8.3, genre: "Drama / War",
-    overview: "In Nazi-occupied France during World War II, a plan to assassinate Nazi leaders by a group of Jewish U.S. soldiers coincides with a cinema owner's similar plan.",
-    backdrop: null, poster: null, tagline: "Once upon a time in Nazi-occupied France...",
-    genres: ["Adventure", "Drama", "War"],
-    cast: [
-      { name: "Brad Pitt", char: "Lt. Raine", avatar: null },
-      { name: "Christoph Waltz", char: "Col. Landa", avatar: null },
-    ],
-    trailerFailed: false
-  },
-  { id: 8, title: "In the Mood for Love", year: 2000, rating: 8.1, genre: "Drama / Romance",
-    overview: "A journalist and a secretary in 1962 Hong Kong suspect their spouses of having an affair, and grow close in the process.",
-    backdrop: null, poster: null, tagline: "Feelings can creep up just like that.",
-    genres: ["Drama", "Romance"],
-    cast: [
-      { name: "Tony Leung", char: "Mr. Chow", avatar: null },
-      { name: "Maggie Cheung", char: "Mrs. Chan", avatar: null },
-    ],
-    trailerFailed: false
-  },
-];
+const state = {
+    query: "",
+    results: [],
+    activeIndex: -1,
+    selectedMovie: null,
+    cache: new Map(),
+    debounceTimer: null,
+    controller: null,
+    genresMap: new Map(), // id -> name
+    genresLoaded: false
+};
 
-// ─── State ────────────────────────────────────────────────────────────────────
-let activeIndex = -1;
-let selectedMovie = null;
-const cache = new Map();
+/* ---------------- CONFIG ---------------- */
 
-// ─── DOM Refs ─────────────────────────────────────────────────────────────────
+const API_KEY = "26b1c907ee56ed7be83972a63686feb0";
+const BASE = "https://api.themoviedb.org/3";
+const IMG = "https://image.tmdb.org/t/p/w500";
+const BACKDROP = "https://image.tmdb.org/t/p/original";
+
+/* ---------------- DOM REFS ---------------- */
 const searchInput   = document.getElementById('search-input');
 const resultList    = document.getElementById('result-list');
 const resultHeader  = document.getElementById('results-header');
@@ -101,206 +27,250 @@ const detailContent = document.getElementById('detail-content');
 const template      = document.getElementById('result-template');
 const searchWrap    = searchInput.closest('[data-loading]');
 
-// ─── Rendering ────────────────────────────────────────────────────────────────
-function buildHighlightedTitle(title, query) {
-  const container = document.createElement('span');
-  if (!query) { container.textContent = title; return container; }
-  const idx = title.toLowerCase().indexOf(query.toLowerCase());
-  if (idx === -1) { container.textContent = title; return container; }
-  container.appendChild(document.createTextNode(title.slice(0, idx)));
-  const mark = document.createElement('span');
-  mark.className = 'highlight';
-  mark.textContent = title.slice(idx, idx + query.length);
-  container.appendChild(mark);
-  container.appendChild(document.createTextNode(title.slice(idx + query.length)));
-  return container;
+/* ---------------- RENDERER ---------------- */
+function buildHighlightedTitle(title) {
+    const container = document.createElement('span');
+    if (!state.query) { container.textContent = title; return container; }
+    const idx = title.toLowerCase().indexOf(state.query.toLowerCase());
+    if (idx === -1) { container.textContent = title; return container; }
+    container.appendChild(document.createTextNode(title.slice(0, idx)));
+    const mark = document.createElement('span');
+    mark.className = 'highlight';
+    mark.textContent = title.slice(idx, idx + state.query.length);
+    container.appendChild(mark);
+    container.appendChild(document.createTextNode(title.slice(idx + state.query.length)));
+    return container;
 }
 
-function renderResults(movies, query) {
-  const frag = new DocumentFragment();
-  movies.forEach((movie, i) => {
-    const clone = template.content.cloneNode(true);
-    const item  = clone.querySelector('.result-item');
-    const titleEl = clone.querySelector('.result-title');
-    const meta    = clone.querySelector('.result-meta');
-    const rating  = clone.querySelector('.result-rating');
-    const imgSlot = clone.querySelector('.result-poster-placeholder');
-
-    titleEl.appendChild(buildHighlightedTitle(movie.title, query));
-    meta.textContent = `${movie.year} · ${movie.genre}`;
-    rating.textContent = `★ ${movie.rating}`;
-
-    item.dataset.idx = i;
-    item.addEventListener('click', () => selectMovie(i));
-    item.addEventListener('keydown', e => { if (e.key === 'Enter') selectMovie(i); });
-    frag.appendChild(clone);
-  });
-  resultList.innerHTML = '';
-  resultList.appendChild(frag);
-  resultHeader.textContent = `${movies.length} RESULT${movies.length !== 1 ? 'S' : ''}`;
+function renderResults(movies) {
+    const frag = new DocumentFragment();
+    movies.forEach((movie, i) => {
+        const clone = template.content.cloneNode(true);
+        const item  = clone.querySelector('.result-item');
+        const titleEl = clone.querySelector('.result-title');
+        const meta    = clone.querySelector('.result-meta');
+        const rating  = clone.querySelector('.result-rating');
+        const imgSlot = clone.querySelector('.result-poster-placeholder');
+        
+        const genreNames = state.genresLoaded ? movie.genre_ids.map(id => state.genresMap.get(id)).filter(Boolean) : [];
+        titleEl.appendChild(buildHighlightedTitle(movie.title));
+        const genreText = genreNames.length ? genreNames.join(', ') : 'Loading genres...';
+        meta.textContent = `${movie.release_date.split('-')[0]} · ${genreText}`;
+        rating.textContent = `★ ${movie.vote_average.toFixed(1)}`;
+        const imgElement = document.createElement('img');
+        imgElement.src = `${IMG}${movie.poster_path}`;
+        if(imgElement.src !== `${IMG}null`) {
+            imgSlot.innerHTML = '';
+            imgSlot.appendChild(imgElement);
+        }
+        
+        item.dataset.idx = i;
+        item.addEventListener('click', () => selectMovie(i));
+        item.addEventListener('keydown', e => { if (e.key === 'Enter') selectMovie(i); });
+        frag.appendChild(clone);
+    });
+    resultList.innerHTML = '';
+    resultList.appendChild(frag);
+    resultHeader.textContent = `${movies.length} RESULT${movies.length !== 1 ? 'S' : ''}`;
 }
 
 function setActive(idx) {
-  activeIndex = idx;
-  document.querySelectorAll('.result-item').forEach((el, i) => {
-    el.classList.toggle('active', i === idx);
-  });
+    state.activeIndex = idx;
+    document.querySelectorAll('.result-item').forEach((el, i) => {
+        el.classList.toggle('active', i === idx);
+    });
 }
 
 function selectMovie(idx) {
-  const movies = cache.get(searchInput.value.trim()) || MOCK_RESULTS;
-  const movie = movies[idx];
-  if (!movie) return;
-  setActive(idx);
-  selectedMovie = movie;
-  renderDetail(movie);
+    const movies = state.cache.get(state.query);
+    const movie = movies[idx];
+    if (!movie) return;
+    setActive(idx);
+    state.selectedMovie = movie;
+    renderDetail(state.selectedMovie);
 }
 
 function renderDetail(movie) {
-  detailEmpty.style.display = 'none';
-  detailContent.classList.remove('visible');
-  void detailContent.offsetWidth; // reflow for re-animation
-  detailContent.classList.add('visible');
+    // refactor to use Promise.allSettled to fetch details, credits and trailer
 
-  // Backdrop
-  const bdWrap = document.getElementById('detail-backdrop-wrap');
-  bdWrap.innerHTML = '';
-  if (movie.backdrop) {
-    const img = document.createElement('img');
-    img.className = 'detail-backdrop';
-    img.src = movie.backdrop;
-    img.alt = '';
-    bdWrap.appendChild(img);
-  } else {
-    const ph = document.createElement('div');
-    ph.className = 'detail-backdrop-placeholder';
-    ph.textContent = '🎬';
-    bdWrap.appendChild(ph);
-  }
+    detailEmpty.style.display = 'none';
+    detailContent.classList.remove('visible');
+    void detailContent.offsetWidth; // reflow for re-animation
+    detailContent.classList.add('visible');
 
-  // Poster
-  const posterWrap = document.getElementById('detail-poster-wrap');
-  posterWrap.innerHTML = '';
-  if (movie.poster) {
-    const img = document.createElement('img');
-    img.className = 'detail-poster';
-    img.src = movie.poster;
-    img.alt = movie.title;
-    posterWrap.appendChild(img);
-  } else {
-    const ph = document.createElement('div');
-    ph.className = 'detail-poster-placeholder';
-    ph.textContent = '🎬';
-    posterWrap.appendChild(ph);
-  }
+    // Backdrop
+    const bdWrap = document.getElementById('detail-backdrop-wrap');
+    bdWrap.innerHTML = '';
+    if (movie.backdrop_path) {
+        const img = document.createElement('img');
+        img.className = 'detail-backdrop';
+        img.src = `${IMG}${movie.backdrop_path}`;
+        img.alt = '';
+        bdWrap.appendChild(img);
+    } else {
+        const ph = document.createElement('div');
+        ph.className = 'detail-backdrop-placeholder';
+        ph.textContent = '🎬';
+        bdWrap.appendChild(ph);
+    }
 
-  document.getElementById('detail-title').textContent = movie.title;
-  document.getElementById('detail-tagline').textContent = movie.tagline;
-  document.getElementById('detail-overview').textContent = movie.overview;
+    // Poster
+    const posterWrap = document.getElementById('detail-poster-wrap');
+    posterWrap.innerHTML = '';
+    if (movie.poster_path) {
+        const img = document.createElement('img');
+        img.className = 'detail-poster';
+        img.src = `${IMG}${movie.poster_path}`;
+        img.alt = movie.title;
+        posterWrap.appendChild(img);
+    } else {
+        const ph = document.createElement('div');
+        ph.className = 'detail-poster-placeholder';
+        ph.textContent = '🎬';
+        posterWrap.appendChild(ph);
+    }
 
-  const badges = document.getElementById('detail-badges');
-  badges.innerHTML = '';
-  const yearBadge = document.createElement('span');
-  yearBadge.className = 'badge accent';
-  yearBadge.textContent = movie.year;
-  badges.appendChild(yearBadge);
-  movie.genres.forEach(g => {
-    const b = document.createElement('span');
-    b.className = 'badge';
-    b.textContent = g;
-    badges.appendChild(b);
-  });
+    document.getElementById('detail-title').textContent = movie.title;
+    document.getElementById('detail-tagline').textContent = movie.tagline;
+    document.getElementById('detail-overview').textContent = movie.overview;
 
-  // Cast
-  const castGrid = document.getElementById('detail-cast');
-  castGrid.innerHTML = '';
-  const castFrag = new DocumentFragment();
-  movie.cast.forEach(c => {
-    const item = document.createElement('div');
-    item.className = 'cast-item';
-    const avatar = document.createElement('div');
-    avatar.className = 'cast-avatar';
-    avatar.textContent = c.name[0];
-    const name = document.createElement('div');
-    name.className = 'cast-name';
-    name.textContent = c.name;
-    const char = document.createElement('div');
-    char.className = 'cast-char';
-    char.textContent = c.char;
-    item.appendChild(avatar);
-    item.appendChild(name);
-    item.appendChild(char);
-    castFrag.appendChild(item);
-  });
-  castGrid.appendChild(castFrag);
+    const badges = document.getElementById('detail-badges');
+    badges.innerHTML = '';
+    const yearBadge = document.createElement('span');
+    yearBadge.className = 'badge accent';
+    yearBadge.textContent = movie.release_date.split('-')[0];
+    badges.appendChild(yearBadge);
+    const genres = state.genresLoaded ? movie.genre_ids.map(id => state.genresMap.get(id)).filter(Boolean) : [];
+    genres.forEach(g => {
+        const b = document.createElement('span');
+        b.className = 'badge';
+        b.textContent = g;
+        badges.appendChild(b);
+    });
 
-  // Trailer
-  const trailerEl = document.getElementById('detail-trailer');
-  trailerEl.innerHTML = '';
-  if (movie.trailerFailed) {
-    const msg = document.createElement('p');
-    msg.className = 'trailer-failed';
-    msg.textContent = 'Trailer unavailable — videos endpoint returned no results.';
-    trailerEl.appendChild(msg);
-  } else {
-    const btn = document.createElement('button');
-    btn.className = 'trailer-btn';
-    btn.textContent = '▶  Watch Trailer';
-    trailerEl.appendChild(btn);
-  }
+    // Cast
+    const castGrid = document.getElementById('detail-cast');
+    castGrid.innerHTML = '';
+    const castFrag = new DocumentFragment();
+    console.log(movie.id);
+    fetch(`${BASE}/movie/${movie.id}/credits?api_key=${API_KEY}`)
+        .then(response => response.json())
+        .then(data => {
+            data.cast.forEach(c => {
+                console.log(c.name, c.character);
+                const item = document.createElement('div');
+                item.className = 'cast-item';
+                const avatar = document.createElement('div');
+                avatar.className = 'cast-avatar';
+                avatar.textContent = c.name[0];
+                const name = document.createElement('div');
+                name.className = 'cast-name';
+                name.textContent = c.name;
+                const char = document.createElement('div');
+                char.className = 'cast-char';
+                char.textContent = c.character;
+                item.appendChild(avatar);
+                item.appendChild(name);
+                item.appendChild(char);
+                castFrag.appendChild(item);
+            });
+        });
+    //need to fix not appending to html
+    castGrid.appendChild(castFrag);
+
+    // Trailer
+    // const trailerEl = document.getElementById('detail-trailer');
+    // trailerEl.innerHTML = '';
+    // if (movie.trailerFailed) {
+    //     const msg = document.createElement('p');
+    //     msg.className = 'trailer-failed';
+    //     msg.textContent = 'Trailer unavailable — videos endpoint returned no results.';
+    //     trailerEl.appendChild(msg);
+    // } else {
+    //     const btn = document.createElement('button');
+    //     btn.className = 'trailer-btn';
+    //     btn.textContent = '▶  Watch Trailer';
+    //     trailerEl.appendChild(btn);
+    // }
 }
 
-// ─── Search Logic (simulated) ─────────────────────────────────────────────────
-let debounceTimer = null;
-let controller    = null;
+/* ---------------- CORE SEARCH CLASS ---------------- */
 
-function simulateSearch(query) {
-  searchWrap.dataset.loading = 'true';
-  statusBar.textContent = 'FETCHING…';
+const setLoading = (v) => {
+    searchWrap.dataset.loading = v;
+};
 
-  if (controller) controller.abort();
-  controller = new AbortController();
+const fetchJSON = (url) => {
+    try {
+        fetch(url, { signal: state.controller.signal })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            } 
+            return response.json();
+        })
+        .then(data => {
+            state.results = data.results.filter(m =>
+                m.title.toLowerCase().includes(state.query.toLowerCase())
+            );
+            state.cache.set(state.query, state.results);
+            renderResults(state.results);
+        })
+        .catch(error => {
+            console.error("Error fetching search results:", error);
+        })
+        .finally(() => {
+            setLoading(false);
+        });
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            console.log('Fetch aborted');
+        } else {
+            console.error("Error initiating fetch:", error);
+            setLoading(false);
+        }
+    }   
+};
 
-  const cacheHit = cache.has(query);
+function executeSearch(query) {
+    state.query = query;
+    setLoading(true);
+    statusBar.textContent = 'FETCHING…';
 
-  setTimeout(() => {
-    const results = MOCK_RESULTS.filter(m =>
-      m.title.toLowerCase().includes(query.toLowerCase())
-    );
-    cache.set(query, results);
-    renderResults(results, query);
-    searchWrap.dataset.loading = 'false';
-    statusBar.textContent = `${results.length} RESULTS · ${cacheHit ? 'CACHE HIT' : 'NETWORK'}`;
-  }, cacheHit ? 0 : 600);
+    if (state.controller) state.controller.abort();
+    state.controller = new AbortController();
+
+    // Check cache first
+    const cacheHit = state.cache.has(state.query);
+
+    setTimeout(() => {
+        // Fetch results from API if not in cache
+        fetchJSON(`${BASE}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(query)}`);
+        
+        statusBar.textContent = `${state.results.length} RESULTS · ${cacheHit ? 'CACHE HIT' : 'NETWORK'}`;
+    }, cacheHit ? 0 : 600);
 }
 
 searchInput.addEventListener('input', () => {
-  clearTimeout(debounceTimer);
-  const q = searchInput.value.trim();
-  if (!q) {
-    resultList.innerHTML = '';
-    statusBar.textContent = 'READY';
-    return;
-  }
-  debounceTimer = setTimeout(() => simulateSearch(q), 300);
+    clearTimeout(state.debounceTimer);
+    const q = searchInput.value.trim();
+    if (!q) {
+        resultList.innerHTML = '';
+        statusBar.textContent = 'READY';
+        return;
+    }
+    state.debounceTimer = setTimeout(() => executeSearch(q), 300);
 });
 
-// Keyboard nav
-searchInput.addEventListener('keydown', e => {
-  const items = document.querySelectorAll('.result-item');
-  if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    const next = Math.min(activeIndex + 1, items.length - 1);
-    setActive(next);
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault();
-    const prev = Math.max(activeIndex - 1, 0);
-    setActive(prev);
-  } else if (e.key === 'Enter') {
-    if (activeIndex >= 0) selectMovie(activeIndex);
-  }
-});
-
-// ─── Init ─────────────────────────────────────────────────────────────────────
-simulateSearch('inc');
+fetch(`${BASE}/genre/movie/list?api_key=${API_KEY}`)
+    .then(response => response.json())
+    .then(data => {
+        data.genres.forEach(g => {
+            state.genresMap.set(g.id, g.name);
+        });
+        state.genresLoaded = true;
+    })
+    .catch(error => {
+        console.error("Error fetching genres:", error);
+    });
 setTimeout(() => selectMovie(0), 700);
