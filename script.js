@@ -194,7 +194,7 @@ function renderDetail(movie) {
     // }
 }
 
-/* ---------------- CORE SEARCH CLASS ---------------- */
+/* ---------------- SEARCH FUNCTIONS ---------------- */
 
 const setLoading = (v) => {
     searchWrap.dataset.loading = v;
