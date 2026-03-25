@@ -18,6 +18,7 @@ const IMG = "https://image.tmdb.org/t/p/w500";
 const BACKDROP = "https://image.tmdb.org/t/p/original";
 
 /* ---------------- DOM REFS ---------------- */
+
 const searchInput   = document.getElementById('search-input');
 const resultList    = document.getElementById('result-list');
 const resultHeader  = document.getElementById('results-header');
@@ -27,7 +28,9 @@ const detailContent = document.getElementById('detail-content');
 const template      = document.getElementById('result-template');
 const searchWrap    = searchInput.closest('[data-loading]');
 
-/* ---------------- RENDERER ---------------- */
+/* ---------------- RENDER FUNCTIONS ---------------- */
+
+// Function to build a title element with the search query highlighted
 function buildHighlightedTitle(title) {
     const container = document.createElement('span');
     if (!state.query) { container.textContent = title; return container; }
@@ -42,6 +45,7 @@ function buildHighlightedTitle(title) {
     return container;
 }
 
+// Function to render search results in the sidebar
 function renderResults(movies) {
     const frag = new DocumentFragment();
     movies.forEach((movie, i) => {
@@ -74,6 +78,7 @@ function renderResults(movies) {
     resultHeader.textContent = `${movies.length} RESULT${movies.length !== 1 ? 'S' : ''}`;
 }
 
+// Function to set active state on selected search result
 function setActive(idx) {
     state.activeIndex = idx;
     document.querySelectorAll('.result-item').forEach((el, i) => {
@@ -81,6 +86,7 @@ function setActive(idx) {
     });
 }
 
+// Function to handle movie selection
 function selectMovie(idx) {
     const movies = state.cache.get(state.query);
     const movie = movies[idx];
@@ -90,9 +96,8 @@ function selectMovie(idx) {
     renderDetail(state.selectedMovie);
 }
 
+// Function to render movie details once a movie is selected
 function renderDetail(movie) {
-    // refactor to use Promise.allSettled to fetch details, credits and trailer
-
     detailEmpty.style.display = 'none';
     detailContent.classList.remove('visible');
     void detailContent.offsetWidth; // reflow for re-animation
@@ -147,17 +152,27 @@ function renderDetail(movie) {
         b.textContent = g;
         badges.appendChild(b);
     });
-
-    // Cast
-    const castGrid = document.getElementById('detail-cast');
-    castGrid.innerHTML = '';
-    const castFrag = new DocumentFragment();
-    console.log(movie.id);
-    fetch(`${BASE}/movie/${movie.id}/credits?api_key=${API_KEY}`)
-        .then(response => response.json())
-        .then(data => {
-            data.cast.forEach(c => {
-                console.log(c.name, c.character);
+    
+    Promise.allSettled([
+        fetch(`${BASE}/movie/${movie.id}/credits?api_key=${API_KEY}`),
+        fetch(`${BASE}/movie/${movie.id}/videos?api_key=${API_KEY}`)
+    ]).then(responses => {
+        if (responses[0].status === 'fulfilled' && responses[1].status === 'fulfilled') 
+            return Promise.all([responses[0].value.json(), responses[1].value.json()]);
+        else {
+            if (responses[0].status === 'rejected') console.error("Credits fetch failed:", responses[0].reason);
+            if (responses[1].status === 'rejected') console.error("Videos fetch failed:", responses[1].reason);
+            return [null, null]; 
+        }
+    })
+    .then(data => {
+        // Cast
+        if (data[0]) {
+            const castData = data[0].cast;
+            const castGrid = document.getElementById('detail-cast');
+            castGrid.innerHTML = '';
+            const castFrag = new DocumentFragment();
+            castData.forEach(c => {
                 const item = document.createElement('div');
                 item.className = 'cast-item';
                 const avatar = document.createElement('div');
@@ -174,35 +189,77 @@ function renderDetail(movie) {
                 item.appendChild(char);
                 castFrag.appendChild(item);
             });
-        });
-    //need to fix not appending to html
-    castGrid.appendChild(castFrag);
+            castGrid.appendChild(castFrag);
+        } else {
+            console.error("Error fetching cast:", data[0].reason);
+            const castGrid = document.getElementById('detail-cast');
+            castGrid.innerHTML = '';
+            const msg = document.createElement('p');
+            msg.className = 'cast-failed';
+            msg.textContent = 'Cast information unavailable — credits endpoint failed to fetch.';
+            castGrid.appendChild(msg);
+        }
 
-    // Trailer
-    // const trailerEl = document.getElementById('detail-trailer');
-    // trailerEl.innerHTML = '';
-    // if (movie.trailerFailed) {
-    //     const msg = document.createElement('p');
-    //     msg.className = 'trailer-failed';
-    //     msg.textContent = 'Trailer unavailable — videos endpoint returned no results.';
-    //     trailerEl.appendChild(msg);
-    // } else {
-    //     const btn = document.createElement('button');
-    //     btn.className = 'trailer-btn';
-    //     btn.textContent = '▶  Watch Trailer';
-    //     trailerEl.appendChild(btn);
-    // }
+        // NOTE: Start Live Server extension to test trailers locally, as CORS policy blocks YouTube API requests
+        // Otherwise, click "▶  Watch Trailer" Button to open trailer in a new tab
+        // Trailer
+        if (data[1]) {
+            const trailerData = data[1].results;
+            const trailerEl = document.getElementById('detail-trailer');
+            trailerEl.innerHTML = '';
+            const trailer = trailerData.find(v => v.type === 'Trailer' && v.site === 'YouTube');
+            if (trailer) {
+                const embedUrl = `https://www.youtube-nocookie.com/embed/${trailer.key}?autoplay=0&controls=1`; 
+            
+                const iframe = document.createElement('iframe');
+                iframe.src = embedUrl;
+                iframe.width = "560";
+                iframe.height = "315";
+                iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+                iframe.allowFullscreen = true;
+                iframe.referrerPolicy = "strict-origin-when-cross-origin"
+
+                const btn = document.createElement('button');
+                const trailerUrl = `https://www.youtube.com/watch?v=${trailer.key}`;
+                btn.className = 'trailer-btn';
+                btn.textContent = '▶  Watch Trailer';
+                btn.addEventListener('click', () => {
+                    window.open(trailerUrl);
+                });
+
+                trailerEl.appendChild(iframe);
+                trailerEl.appendChild(btn);
+            } else {
+                const msg = document.createElement('p');
+                msg.className = 'trailer-failed';
+                msg.textContent = 'Trailer unavailable — videos endpoint returned no results.';
+                trailerEl.appendChild(msg);
+            }
+        } else {
+            console.error("Error fetching trailer:", data[1].reason);
+            const trailerEl = document.getElementById('detail-trailer');
+            trailerEl.innerHTML = '';
+            const msg = document.createElement('p');
+            msg.className = 'trailer-failed';
+            msg.textContent = 'Trailer unavailable — videos endpoint failed to fetch.';
+            trailerEl.appendChild(msg);
+        }
+    })
+    .catch(error => {
+        console.error("Error during details fetch:", error);
+    });
 }
 
 /* ---------------- SEARCH FUNCTIONS ---------------- */
 
+// Helper function to set loading state
 const setLoading = (v) => {
     searchWrap.dataset.loading = v;
 };
 
-const fetchJSON = (url) => {
-    try {
-        fetch(url, { signal: state.controller.signal })
+// Fetch search results based on query
+const fetchSearchResults = (url) => {
+    return fetch(url, { signal: state.controller.signal })
         .then(response => {
             if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);
@@ -214,55 +271,20 @@ const fetchJSON = (url) => {
                 m.title.toLowerCase().includes(state.query.toLowerCase())
             );
             state.cache.set(state.query, state.results);
-            renderResults(state.results);
         })
         .catch(error => {
-            console.error("Error fetching search results:", error);
-        })
-        .finally(() => {
-            setLoading(false);
-        });
-    } catch (error) {
-        if (error.name === 'AbortError') {
-            console.log('Fetch aborted');
-        } else {
+            if (error.name === 'AbortError') {
+                console.log('Fetch aborted');
+                return;
+            }
             console.error("Error initiating fetch:", error);
-            setLoading(false);
-        }
-    }   
+            throw error; // Re-throw to propagate to allSettled
+        });
 };
 
-function executeSearch(query) {
-    state.query = query;
-    setLoading(true);
-    statusBar.textContent = 'FETCHING…';
-
-    if (state.controller) state.controller.abort();
-    state.controller = new AbortController();
-
-    // Check cache first
-    const cacheHit = state.cache.has(state.query);
-
-    setTimeout(() => {
-        // Fetch results from API if not in cache
-        fetchJSON(`${BASE}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(query)}`);
-        
-        statusBar.textContent = `${state.results.length} RESULTS · ${cacheHit ? 'CACHE HIT' : 'NETWORK'}`;
-    }, cacheHit ? 0 : 600);
-}
-
-searchInput.addEventListener('input', () => {
-    clearTimeout(state.debounceTimer);
-    const q = searchInput.value.trim();
-    if (!q) {
-        resultList.innerHTML = '';
-        statusBar.textContent = 'READY';
-        return;
-    }
-    state.debounceTimer = setTimeout(() => executeSearch(q), 300);
-});
-
-fetch(`${BASE}/genre/movie/list?api_key=${API_KEY}`)
+// Fetch list of genres and build id->name map for easy lookup later
+function fetchGenresList() {
+    fetch(`${BASE}/genre/movie/list?api_key=${API_KEY}`)
     .then(response => response.json())
     .then(data => {
         data.genres.forEach(g => {
@@ -273,4 +295,76 @@ fetch(`${BASE}/genre/movie/list?api_key=${API_KEY}`)
     .catch(error => {
         console.error("Error fetching genres:", error);
     });
-setTimeout(() => selectMovie(0), 700);
+}
+
+// Main search execution function
+function executeSearch(query) {
+    state.query = query;
+    setLoading(true);
+    statusBar.textContent = 'FETCHING…';
+
+    if (state.controller) state.controller.abort();
+    state.controller = new AbortController();
+
+    // Check cache first
+    const cacheHit = state.cache.has(state.query);
+    if (cacheHit) {
+        state.results = state.cache.get(state.query);
+        renderResults(state.results);
+        statusBar.textContent = `${state.results.length} RESULTS · CACHE HIT`;
+        setLoading(false);
+        return;
+    }
+
+    // Fetch search results and list of genres concurrently
+    Promise.allSettled([
+        fetchSearchResults(`${BASE}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(query)}`),
+        fetchGenresList()
+    ])
+    .then(results => {
+        if (results[0].status === 'fulfilled') {
+            renderResults(state.results);
+            statusBar.textContent = `${state.results.length} RESULTS · NETWORK`;
+        } else {
+            console.error("Error fetching search results:", results[0].reason);
+            statusBar.textContent = 'ERROR FETCHING RESULTS';
+        }
+    })
+    .catch(error => {
+        console.error("Error during search and genre fetch:", error);
+    })
+    .finally(() => {
+        setLoading(false);
+    });
+}
+
+/* ---------------- EVENT HANDLERS ---------------- */
+
+// Search input event with debounce
+searchInput.addEventListener('input', () => {
+    clearTimeout(state.debounceTimer);
+    const q = searchInput.value.trim();
+    if (!q) {
+        resultList.innerHTML = '';
+        statusBar.textContent = 'READY';
+        return;
+    }
+    state.debounceTimer = setTimeout(() => executeSearch(q), 300); //if typing too fast, reduce delay to 100ms to properly see cancelled requests.
+});
+
+// Keyboard nav
+searchInput.addEventListener('keydown', e => {
+    const items = document.querySelectorAll('.result-item');
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const next = Math.min(state.activeIndex + 1, items.length - 1);
+        setActive(next);
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const prev = Math.max(state.activeIndex - 1, 0);
+        setActive(prev);
+    } else if (e.key === 'Enter') {
+        if (state.activeIndex >= 0) selectMovie(state.activeIndex);
+    }
+});
+
